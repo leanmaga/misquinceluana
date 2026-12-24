@@ -30,12 +30,36 @@ export function initialize(config) {
   let introHeight=0;
 
   let disposed=false;
+  const blink={value:0};
   loadModel('lirio').then(model=>{
     if(disposed){model.geometry.dispose();model.material.map.dispose();model.material.dispose();return;}
     const box=model.geometry.boundingBox;
     const unit=5/(box.max.y-box.min.y);
     model.scale.setScalar(unit);
     model.position.set(0,-box.min.y*unit,0);
+    // Lirio's eyes are painted on the mesh. Anchor both lids in model space.
+    model.material.onBeforeCompile=shader=>{
+      shader.uniforms.lidClosure=blink;
+      shader.vertexShader='varying vec3 facePoint;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nfacePoint=position;');
+      shader.fragmentShader='varying vec3 facePoint; uniform float lidClosure;\n'+shader.fragmentShader.replace(
+        '#include <map_fragment>',`
+        #include <map_fragment>
+        if(lidClosure>0.0 && facePoint.z>.12 && facePoint.y>.59 && facePoint.y<.70){
+          bool leftEye=facePoint.x<-.11;
+          vec2 q=facePoint.xy-(leftEye?vec2(-.160,.658):vec2(-.063,.625));
+          q.y+=q.x*.34;
+          q/=vec2(.034,.024);
+          float mask=1.0-smoothstep(.93,1.14,length(q));
+          float edge=mix(1.15,-.40,lidClosure)+.35*q.x*q.x;
+          float lid=smoothstep(edge-.08,edge+.08,q.y);
+          float lash=1.0-smoothstep(.045,.14,abs(q.y-edge));
+          vec3 skin=vec3(.43,.152,.064)*(.9+.1*q.y);
+          lid=max(lid,smoothstep(.78,1.0,lidClosure));
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(skin,vec3(.012,.005,.004),lash),
+            mask*max(lid,lash)*smoothstep(0.0,.22,lidClosure));
+        }`);
+    };
     dancerPose.add(model);
     needsFrame=true;
   }).catch(()=>{host.dataset.modelFallback='true';});
@@ -116,6 +140,9 @@ export function initialize(config) {
     if(!visible || (!sceneActive && !needsFrame))return;
     needsFrame=false;
     elapsed+=dt;
+    const phase=(performance.now()/1000)%4.3;
+    blink.value=reduced?0:THREE.MathUtils.smoothstep(phase,1.5,1.61)
+      *(1-THREE.MathUtils.smoothstep(phase,1.65,1.82));
     const t=reduced?0:elapsed,scroll=state.scroll,mobile=innerWidth<760;
     const entry=clamp((scroll-(pathTop-innerHeight*.8))/(innerHeight*.8));
     const exit=clamp((pathEnd-scroll)/(innerHeight*.7));

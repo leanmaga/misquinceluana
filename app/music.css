@@ -2,7 +2,7 @@
 .music-welcome-card{max-width:540px;width:100%;padding:36px 20px;border:1px solid #c6c99155;border-radius:180px 180px 16px 16px}
 .welcome-spark{display:block;font-size:46px;color:var(--gold);margin-bottom:22px}
 .music-welcome .eyebrow{font-size:9px;letter-spacing:2px}
-.music-welcome h1{font:clamp(40px,8vw,64px)/1.1 'Cormorant Garamond',Georgia,serif;margin:24px 0;color:var(--cream)}
+.music-welcome h1{font:clamp(28px,calc(12vw - 5px),64px)/1.15 'Cormorant Garamond',Georgia,serif;letter-spacing:normal;word-spacing:normal;margin:24px 0;color:var(--cream)}
 .music-welcome h1 em{font-weight:400;color:var(--gold)}
 .music-welcome p:not(.eyebrow){font-size:13px;line-height:1.8;color:#c3d0ba}
 .welcome-actions{display:flex;flex-direction:column;gap:12px;max-width:290px;margin:28px auto 20px}
