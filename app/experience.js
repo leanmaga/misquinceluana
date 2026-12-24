@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
-import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { loadModel } from './meshy';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 
@@ -24,41 +23,22 @@ export function initialize(config) {
   function limb(parent,mat,a,b,r1,r2){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),d=end.clone().sub(start);const obj=mesh(new THREE.CylinderGeometry(r2,r1,d.length(),12),mat,parent);obj.position.copy(start.add(end).multiplyScalar(.5));obj.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return obj;}
   const princess=new THREE.Group();scene.add(princess);princess.position.set(0,-1,0);princess.scale.setScalar(.85);
   const dancerPose=new THREE.Group();princess.add(dancerPose);
-  function poseDancingArms(object){
-    const shoulderY=14.86,shoulderX=1.42,angle=.62;
-    object.traverse(child=>{
-      if(!child.isMesh||!child.geometry?.attributes?.position)return;
-      const position=child.geometry.attributes.position;
-      for(let i=0;i<position.count;i++){
-        const x=position.getX(i),y=position.getY(i);
-        if(y<13.65||y>16.1||Math.abs(x)<1.25)continue;
-        const side=Math.sign(x),pivotX=side*shoulderX;
-        const dx=x-pivotX,dy=y-shoulderY;
-        const influence=THREE.MathUtils.smoothstep(Math.abs(x),1.25,2.15);
-        const a=angle*influence,c=Math.cos(a),s=Math.sin(a);
-        position.setXY(i,pivotX+dx*c-dy*s,shoulderY+dx*s+dy*c);
-      }
-      position.needsUpdate=true;
-      child.geometry.computeVertexNormals();
-      child.geometry.computeBoundingSphere();
-    });
-  }
-  // The supplied game asset replaces the former geometric figure. Normalize it
-  // to the same five-unit stage height so all scroll choreography stays reusable.
-  const modelPath='/modelos/tiana/';
-  new MTLLoader().setPath(modelPath).load('Tiana RIP.mtl',materials=>{
-    materials.preload();
-    new OBJLoader().setMaterials(materials).setPath(modelPath).load('Tiana RIP.obj',object=>{
-      poseDancingArms(object);
-      const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
-      object.position.set(-center.x,-box.min.y,-center.z);
-      object.scale.setScalar(5/size.y);
-      object.rotation.y=0;
-      object.traverse(child=>{if(child.isMesh){child.castShadow=false;child.receiveShadow=false;child.frustumCulled=false;}});
-      dancerPose.add(object);
-      needsFrame=true;
-    },undefined,()=>{host.dataset.modelFallback='true';});
-  },undefined,()=>{host.dataset.modelFallback='true';});
+  const portraitCamera=camera.clone();
+  const sequence=document.getElementById('inicio');
+  const cover=sequence.querySelector('.original-cover');
+  const portrait=sequence.querySelector('.portrait-title');
+  let introHeight=0;
+
+  let disposed=false;
+  loadModel('lirio').then(model=>{
+    if(disposed){model.geometry.dispose();model.material.map.dispose();model.material.dispose();return;}
+    const box=model.geometry.boundingBox;
+    const unit=5/(box.max.y-box.min.y);
+    model.scale.setScalar(unit);
+    model.position.set(0,-box.min.y*unit,0);
+    dancerPose.add(model);
+    needsFrame=true;
+  }).catch(()=>{host.dataset.modelFallback='true';});
   const water=mesh(new THREE.PlaneGeometry(100,100,30,30),new THREE.MeshStandardMaterial({color:'#102f26',roughness:.3,metalness:.6,transparent:true,opacity:.9}),scene,0,-1.1,0);water.rotation.x=-Math.PI/2;
   const platform=mesh(new THREE.CylinderGeometry(2.7,2.8,.09,64),material('#365d39',.5),scene,0,-1.03,0);
   for(let i=0;i<4;i++){const ring=mesh(new THREE.TorusGeometry(3+i*.7,.012,6,100),new THREE.MeshBasicMaterial({color:'#859e5d',transparent:true,opacity:.18-i*.025}),scene,0,-1.04,0);ring.rotation.x=Math.PI/2;}
@@ -84,6 +64,7 @@ export function initialize(config) {
   let anim, visible = !document.hidden;
   const clamp = value => Math.min(1, Math.max(0, value));
   function measure() {
+    introHeight=sequence.offsetHeight-sequence.firstElementChild.offsetHeight;
     pathTop = path.getBoundingClientRect().top + window.scrollY;
     pathEnd = pathTop + path.offsetHeight;
     centers = steps.map(step => step.getBoundingClientRect().top + window.scrollY + step.offsetHeight / 2);
@@ -130,7 +111,8 @@ export function initialize(config) {
   const clock=new THREE.Clock();let elapsed=0;
   function render() {
     anim=requestAnimationFrame(render);
-    const dt=Math.min(clock.getDelta(),.04);
+    const delta=clock.getDelta();
+    const dt=Math.min(delta,.04);
     if(!visible || (!sceneActive && !needsFrame))return;
     needsFrame=false;
     elapsed+=dt;
@@ -154,14 +136,14 @@ export function initialize(config) {
     // Keep the opening size throughout the photo timeline.
     const scale=.85;
     princess.scale.setScalar(scale);
-    const storyShift=Math.sin(clamp(scroll/Math.max(1,pathTop-innerHeight))*Math.PI)*(mobile?.3:3.0);
+    const storyShift=Math.sin(clamp((scroll-introHeight)/Math.max(1,pathTop-introHeight-innerHeight))*Math.PI)*(mobile?.3:3.0);
     princess.position.x=THREE.MathUtils.lerp(storyShift,anchor.x,mix);
     princess.position.y=THREE.MathUtils.lerp(-1,anchor.y-2.3*scale,mix)+Math.sin(t*1.2)*.045;
     // Finish the dance facing the guest as the final photo gives way to the closing text.
     const finaleStart=centers[centers.length-1] ?? pathEnd;
     const finale=THREE.MathUtils.smoothstep(viewCenter,finaleStart,Math.max(finaleStart+1,pathEnd+innerHeight*.1));
-    const danceYaw=chapter*Math.PI*2+Math.min(scroll,finaleStart-innerHeight*.5)/innerHeight*.25;
-    const finalDanceYaw=Math.max(0,centers.length-1)*Math.PI*2+(finaleStart-innerHeight*.5)/innerHeight*.25;
+    const danceYaw=chapter*Math.PI*2+Math.max(0,Math.min(scroll,finaleStart-innerHeight*.5)-introHeight)/innerHeight*.25;
+    const finalDanceYaw=Math.max(0,centers.length-1)*Math.PI*2+(finaleStart-introHeight-innerHeight*.5)/innerHeight*.25;
     const frontYaw=Math.ceil(finalDanceYaw/(Math.PI*2))*Math.PI*2
       +Math.atan2(camera.position.x-princess.position.x,camera.position.z-princess.position.z);
     princess.rotation.y=reduced?THREE.MathUtils.lerp(-.2,Math.atan2(camera.position.x-princess.position.x,camera.position.z-princess.position.z),finale)
@@ -185,10 +167,34 @@ export function initialize(config) {
     trailGeo.attributes.position.needsUpdate=true;trailGeo.attributes.color.needsUpdate=true;
     host.style.opacity=String(1-clamp((scroll-pathEnd)/(innerHeight*.7))*.82);
     renderer.clear();renderer.render(scene,camera);
-    renderer.clearDepth();renderer.render(dancerScene,camera);
+    // Keep the swamp in place and pull the portrait camera back to the dance camera.
+    const progress=reduced || !introHeight ? 1 : clamp(window.scrollY/introHeight);
+    const pull=THREE.MathUtils.smoothstep(progress,0,.93);
+    const close=1-pull;
+    portrait.style.opacity=String(1-THREE.MathUtils.smoothstep(progress,0,.38));
+    cover.style.opacity=String(THREE.MathUtils.smoothstep(progress,.58,1));
+    cover.style.visibility=progress<=.58?'hidden':'visible';
+    if(close>0){
+      const aspect=camera.aspect;
+      const distance=Math.max(1.96,.34+1.1/aspect);
+      const z=distance*Math.pow(camera.position.z/distance,pull);
+      const offset=-.14-.20*aspect*(distance-.34)*.69;
+      princess.position.x*=pull;
+      portraitCamera.aspect=camera.aspect;
+      portraitCamera.updateProjectionMatrix();
+      portraitCamera.position.set(offset*close,THREE.MathUtils.lerp(2.59,camera.position.y,pull),z);
+      portraitCamera.lookAt(offset*close,THREE.MathUtils.lerp(2.59,mobile?3.3:3.5,pull),0);
+      princess.rotation.y=THREE.MathUtils.lerp(-.18,princess.rotation.y,pull);
+      princess.rotation.z*=pull;
+      dancerPose.rotation.z*=pull;
+    }
+    renderer.clearDepth();renderer.render(dancerScene,close>0?portraitCamera:camera);
   }
   render();
   return()=>{
+    disposed=true;
+    cover.removeAttribute('style');
+    portrait.removeAttribute('style');
     cancelAnimationFrame(anim);timeline.revert();removers.forEach(fn=>fn());
     for(const root of [scene,dancerScene])root.traverse(obj=>{obj.geometry?.dispose();if(obj.material)(Array.isArray(obj.material)?obj.material:[obj.material]).forEach(m=>m.dispose());});
     glow.dispose();renderer.dispose();renderer.domElement.remove();

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { initialize } from './experience';
 import BookIntro from './book-intro';
 import Music from './music';
+import FooterFrog from './footer-frog';
 
 const safeSource = value => typeof value === 'string' && (/^\/(?!\/)/.test(value) || /^https:\/\//.test(value));
 
@@ -83,9 +84,16 @@ function Invitation({ config }) {
   const query = encodeURIComponent(config.address || '');
   return <>
     <div id="scene" aria-hidden="true" /><div className="grain" />
-    <header><a className="monogram" href="#inicio" aria-label={`${config.name}, inicio`}>{config.name.slice(0, 1)}<span>{config.age ?? 15}</span></a><nav><a href="#historia">La noche</a><a href="#recuerdos">Mi historia</a><a href="#ubicacion">Cómo llegar</a>{config.gifts?.enabled && <a href="#regalos">Regalos</a>}</nav><a className="nav-rsvp" href="#rsvp">Confirmar asistencia <span>↗</span></a></header>
     <main>
-      <section id="inicio" className="hero"><div className="hero-top"><p className="eyebrow">{copy.heroEyebrow}</p><h1>{config.name}</h1><div className="xv"><span />{config.celebration.toUpperCase()}<span /></div></div><div className="hero-bottom"><p>{copy.heroQuote}</p><a className="scroll" href="#historia"><span>↓</span> DESLIZÁ Y DEJATE LLEVAR</a><div className="hero-note">{copy.heroNote}<span>✦</span></div></div></section>
+      <div id="inicio" className="portrait-sequence">
+        <div className="portrait-frame">
+          <div className="portrait-title" aria-hidden="true"><p className="eyebrow">Mis {config.age ?? 15}</p><div>{config.name}</div></div>
+          <div className="original-cover">
+    <header><a className="monogram" href="#inicio" aria-label={`${config.name}, inicio`}>{config.name.slice(0, 1)}<span>{config.age ?? 15}</span></a><nav><a href="#historia">La noche</a><a href="#recuerdos">Mi historia</a><a href="#ubicacion">Cómo llegar</a>{config.gifts?.enabled && <a href="#regalos">Regalos</a>}</nav><a className="nav-rsvp" href="#rsvp">Confirmar asistencia <span>↗</span></a></header>
+      <section className="hero"><div className="hero-top"><p className="eyebrow">{copy.heroEyebrow}</p><h1>{config.name}</h1><div className="xv"><span />{config.celebration.toUpperCase()}<span /></div></div><div className="hero-bottom"><p>{copy.heroQuote}</p><a className="scroll" href="#historia"><span>↓</span> DESLIZÁ Y DEJATE LLEVAR</a><div className="hero-note">{copy.heroNote}<span>✦</span></div></div></section>
+          </div>
+        </div>
+      </div>
       <section id="historia" className="story section"><div className="story-copy reveal"><p className="eyebrow">EL SUEÑO</p><Heading title={copy.storyTitle} accent={copy.storyAccent} />{copy.storyParagraphs.map((text, i) => <p key={i}>{text}</p>)}<span className="signature">Con amor, {config.name}</span></div></section>
       <section id="recuerdos" className="memory-journey">
         <div className="journey-intro section"><p className="eyebrow">{copy.timelineEyebrow}</p><Heading title={copy.timelineTitle} accent={copy.timelineAccent} /><p>{copy.timelineIntro}</p><span className="journey-star" aria-hidden="true">✧</span></div>
@@ -102,7 +110,7 @@ function Invitation({ config }) {
       <section id="ubicacion" className="location section"><div className="map-art" aria-hidden="true"><div className="map-river" /><span className="pin">✧</span><span className="map-label">EL LUGAR DONDE<br />COMIENZA LA MAGIA</span></div><div className="reveal"><p className="eyebrow">NUESTRO ENCUENTRO</p><Heading title={copy.locationTitle} accent={copy.locationAccent} /><h3>{config.venue}</h3><p>{config.address}</p><div className="map-buttons">{config.address ? <><a className="button" href={`https://www.google.com/maps/search/?api=1&query=${query}`} target="_blank" rel="noopener noreferrer">Google Maps ↗</a><a className="button outline" href={`https://waze.com/ul?q=${query}&navigate=yes`} target="_blank" rel="noopener noreferrer">Waze ↗</a></> : <p>Dirección por confirmar</p>}</div></div></section>
       <section className="participate section" id="rsvp"><div className="reveal"><p className="eyebrow">SOS PARTE DEL CUENTO</p><Heading title={copy.rsvpTitle} accent={copy.rsvpAccent} /><p>{copy.rsvpMessage}</p><ReplyForm config={config} kind="rsvp" /></div><div className="song reveal"><span className="record" aria-hidden="true">♫</span><p className="eyebrow">LA BANDA SONORA DE MI NOCHE</p><h3>{copy.songTitle}<br /><em>{copy.songAccent}</em></h3><p>{copy.songMessage}</p><ReplyForm config={config} kind="song" /></div></section>
       <Gifts gifts={config.gifts} />
-      <footer><p className="eyebrow">{copy.footerEyebrow}</p><a href="#inicio">{config.name}<span>✧</span></a><p>{config.celebration} · Una noche encantada</p><small>{copy.footerNote}</small></footer>
+      <footer><p className="eyebrow">{copy.footerEyebrow}</p><div className="footer-signature"><a href="#inicio">{config.name}<span>✧</span></a><FooterFrog /></div><p>{config.celebration} · Una noche encantada</p><small><a href="https://patagoniascript.com" target="_blank" rel="noopener noreferrer">{copy.footerNote}</a></small></footer>
     </main>
     <dialog ref={dialog} id="lightbox" aria-label="Recuerdo ampliado" onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}><button aria-label="Cerrar galería" onClick={() => dialog.current.close()}>×</button>{selectedPhoto && <img src={selectedPhoto.src} alt={selectedPhoto.alt} />}</dialog>
   </>;
